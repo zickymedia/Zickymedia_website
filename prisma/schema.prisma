@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  SEO_MANAGER
+}
+
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(EDITOR)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  sessions     Session[]
+  auditLogs    AuditLog[]
+  revisions    PageRevision[]
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model Page {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  status      PublishStatus @default(DRAFT)
+  publishedAt DateTime?
+  sections    PageSection[]
+  revisions   PageRevision[]
+  seo         SEOConfiguration?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@index([status, publishedAt])
+}
+
+model PageSection {
+  id        String   @id @default(cuid())
+  pageId    String
+  type      String
+  position  Int
+  content   Json
+  page      Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([pageId, position])
+}
+
+model PageRevision {
+  id        String   @id @default(cuid())
+  pageId    String
+  authorId  String?
+  snapshot  Json
+  createdAt DateTime @default(now())
+  page      Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id])
+  @@index([pageId, createdAt])
+}
+
+model BlogPost {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  excerpt     String?
+  content     Json
+  status      PublishStatus @default(DRAFT)
+  publishedAt DateTime?
+  authorId    String?
+  categories  BlogCategory[]
+  tags        BlogTag[]
+  seo         SEOConfiguration?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@index([status, publishedAt])
+}
+
+model BlogCategory {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+  posts BlogPost[]
+}
+
+model BlogTag {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+  posts BlogPost[]
+}
+
+model Author {
+  id   String @id @default(cuid())
+  name String
+  bio  String?
+  imageUrl String?
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  publicId  String   @unique
+  url       String
+  alt       String?
+  title     String?
+  caption   String?
+  mimeType  String
+  bytes     Int
+  width     Int?
+  height    Int?
+  createdAt DateTime @default(now())
+}
+
+model SEOConfiguration {
+  id                  String @id @default(cuid())
+  pageId              String? @unique
+  blogPostId          String? @unique
+  title               String?
+  description         String?
+  focusKeyword        String?
+  secondaryKeywords   Json?
+  canonicalUrl        String?
+  robotsIndex         Boolean @default(true)
+  robotsFollow        Boolean @default(true)
+  ogTitle             String?
+  ogDescription       String?
+  ogImage             String?
+  twitterCard         String?
+  schemaType          String?
+  page                Page? @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  blogPost            BlogPost? @relation(fields: [blogPostId], references: [id], onDelete: Cascade)
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String?
+  position  Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([published, position])
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  quote     String
+  personName String
+  role      String?
+  company   String?
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model TeamMember {
+  id        String  @id @default(cuid())
+  name      String
+  role      String
+  bio       String?
+  imageUrl  String?
+  position  Int     @default(0)
+  published Boolean @default(true)
+}
+
+model Navigation {
+  id       String @id @default(cuid())
+  label    String
+  href     String
+  position Int    @default(0)
+  visible  Boolean @default(true)
+}
+
+model FooterConfiguration {
+  id      String @id @default(cuid())
+  key     String @unique
+  content Json
+}
+
+model WebsiteSettings {
+  id      String @id @default(cuid())
+  key     String @unique
+  value   Json
+}
+
+model ContactLead {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  company   String?
+  service   String?
+  message   String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+}
+
+model Redirect {
+  id       String @id @default(cuid())
+  source   String @unique
+  target   String
+  statusCode Int @default(301)
+}
+
+model Backlink {
+  id              String @id @default(cuid())
+  domain          String
+  linkingUrl      String
+  targetUrl       String
+  anchorText      String?
+  linkType        String @default("FOLLOW")
+  status          String @default("ACTIVE")
+  authorityScore  Int?
+  firstDiscovered DateTime @default(now())
+  lastChecked     DateTime @default(now())
+  notes           String?
+  @@index([domain, status])
+}
+
+model OutreachCampaign {
+  id            String   @id @default(cuid())
+  websiteName   String
+  contactName   String?
+  contactEmail  String?
+  outreachUrl   String?
+  status        String   @default("NEW")
+  followUpDate  DateTime?
+  notes         String?
+  category      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AnalyticsIntegration {
+  id        String   @id @default(cuid())
+  provider  String   @unique
+  enabled   Boolean  @default(false)
+  config    Json?
+  connectedAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entityType String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User? @relation(fields: [userId], references: [id])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
